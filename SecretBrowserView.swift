@@ -1,96 +1,128 @@
 import SwiftUI
 import WebKit
+import AVFoundation
+import Combine
+
+struct BrowserTab: Identifiable, Equatable {
+    let id = UUID()
+    var urlString: String = "https://www.google.com"
+    var title: String = "Google"
+    var isLoading: Bool = false
+    var canGoBack: Bool = false
+    var canGoForward: Bool = false
+    var webView: WKWebView
+
+    init() {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.allowsPictureInPictureMediaPlayback = true
+        config.allowsAirPlayForMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
+        self.webView = WKWebView(frame: .zero, configuration: config)
+    }
+    static func == (lhs: BrowserTab, rhs: BrowserTab) -> Bool { lhs.id == rhs.id }
+}
 
 struct SecretBrowserView: View {
-    @State private var urlString = "https://www.google.com"
-    @State private var currentURL = "https://www.google.com"
-    @State private var canGoBack = false
-    @State private var canGoForward = false
-    @State private var isLoading = false
-    @State private var webView = WKWebView(frame: .zero, configuration: {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
-        return config
-    }())
+    @State private var tabs: [BrowserTab] = [BrowserTab()]
+    @State private var activeIndex: Int = 0
+    @State private var showTabs = false
+    @State private var urlInput = ""
+    @State private var adBlockEnabled = true
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 HStack {
-                    Image(systemName: "lock.shield.fill").foregroundColor(.green)
-                    TextField("بحث أو رابط...", text: $urlString, onCommit: { loadURL() })
+                    Image(systemName: "lock.shield.fill").foregroundColor(adBlockEnabled ? .green : .gray)
+                    TextField("Search or enter URL", text: $urlInput, onCommit: loadURL)
                         .keyboardType(.URL).autocapitalization(.none).disableAutocorrection(true)
-                }
-                .padding(8).background(Color(.systemGray6)).cornerRadius(10)
-
-                Button(action: loadURL) {
-                    Image(systemName: "arrow.right.circle.fill").font(.system(size: 24)).foregroundColor(.orange)
+                }.padding(10).background(Color(.systemGray6)).cornerRadius(12)
+                Button(action: { adBlockEnabled.toggle() }) {
+                    Image(systemName: adBlockEnabled ? "shield.fill" : "shield.slash").foregroundColor(adBlockEnabled ? .orange : .gray)
                 }
             }.padding()
 
-            if isLoading { ProgressView().progressViewStyle(LinearProgressViewStyle(tint: .orange)) }
+            if tabs[activeIndex].isLoading { ProgressView().progressViewStyle(LinearProgressViewStyle(tint: .orange)).frame(height: 2) }
 
-            WebViewRepresentable(webView: webView, urlString: $urlString, isLoading: $isLoading, canGoBack: $canGoBack, canGoForward: $canGoForward)
+            ZStack {
+                ForEach(tabs.indices, id: \.self) { index in
+                    WebViewWrapper(tab: $tabs[index]).opacity(index == activeIndex ? 1 : 0).allowsHitTesting(index == activeIndex)
+                }
+            }
 
             HStack {
-                Button(action: { webView.goBack() }) { Image(systemName: "chevron.backward") }.disabled(!canGoBack)
+                Button(action: { tabs[activeIndex].webView.goBack() }) { Image(systemName: "chevron.backward") }.disabled(!tabs[activeIndex].canGoBack)
                 Spacer()
-                Button(action: { webView.goForward() }) { Image(systemName: "chevron.forward") }.disabled(!canGoForward)
+                Button(action: { tabs[activeIndex].webView.goForward() }) { Image(systemName: "chevron.forward") }.disabled(!tabs[activeIndex].canGoForward)
                 Spacer()
-                Button(action: { 
-                    if isLoading { 
-                        webView.stopLoading() 
-                    } else { 
-                        webView.reload() 
-                    } 
-                }) { Image(systemName: isLoading ? "xmark" : "arrow.clockwise") }
+                Menu {
+                    ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { speed in
+                        Button("\(speed)x") { setSpeed(speed) }
+                    }
+                } label: { Image(systemName: "speedometer") }
                 Spacer()
-                Button(action: { urlString = "https://www.google.com"; loadURL() }) { Image(systemName: "house") }
+                Button(action: { showTabs = true }) {
+                    ZStack { Image(systemName: "square").font(.title3); Text("\(tabs.count)").font(.caption2).bold() }
+                }
+                Spacer()
+                Button(action: burn) { Image(systemName: "flame.fill").foregroundColor(.red) }
             }.padding().foregroundColor(.orange)
-        }.onAppear { loadURL() }
+        }
+        .sheet(isPresented: $showTabs) { TabSelector(tabs: $tabs, activeIndex: $activeIndex) }
+        .onAppear { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
     }
 
     private func loadURL() {
-        var query = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query.isEmpty { return }
-        if !query.lowercased().hasPrefix("http") {
-            if query.contains(".") && !query.contains(" ") { query = "https://" + query }
-            else { query = "https://www.google.com/search?q=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query)" }
+        var q = urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.lowercased().hasPrefix("http") {
+            if q.contains(".") && !q.contains(" ") { q = "https://" + q }
+            else { q = "https://www.google.com/search?q=\(q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? q)" }
         }
-        currentURL = query
-        if let url = URL(string: query) { webView.load(URLRequest(url: url)) }
+        if let url = URL(string: q) { tabs[activeIndex].webView.load(URLRequest(url: url)) }
+    }
+
+    private func setSpeed(_ s: Double) { tabs[activeIndex].webView.evaluateJavaScript("document.querySelectorAll('video').forEach(v => v.playbackRate = \(s));") }
+
+    private func burn() { tabs = [BrowserTab()]; activeIndex = 0; urlInput = "" }
+}
+
+struct WebViewWrapper: UIViewRepresentable {
+    @Binding var tab: BrowserTab
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> WKWebView {
+        tab.webView.navigationDelegate = context.coordinator
+        return tab.webView
+    }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    class Coordinator: NSObject, WKNavigationDelegate {
+        var parent: WebViewWrapper
+        init(_ p: WebViewWrapper) { parent = p }
+        func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { parent.tab.isLoading = true }
+        func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+            parent.tab.isLoading = false
+            parent.tab.canGoBack = w.canGoBack
+            parent.tab.canGoForward = w.canGoForward
+        }
     }
 }
 
-struct WebViewRepresentable: UIViewRepresentable {
-    let webView: WKWebView
-    @Binding var urlString: String
-    @Binding var isLoading: Bool
-    @Binding var canGoBack: Bool
-    @Binding var canGoForward: Bool
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-    func makeUIView(context: Context) -> WKWebView {
-        webView.navigationDelegate = context.coordinator
-        return webView
-    }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-
-    class Coordinator: NSObject, WKNavigationDelegate {
-        var parent: WebViewRepresentable
-        init(_ parent: WebViewRepresentable) { self.parent = parent }
-        func webView(_ webView: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { parent.isLoading = true }
-        func webView(_ webView: WKWebView, didFinish n: WKNavigation!) {
-            parent.isLoading = false
-            parent.canGoBack = webView.canGoBack
-            parent.canGoForward = webView.canGoForward
-            if let url = webView.url?.absoluteString { parent.urlString = url }
-        }
-        func webView(_ webView: WKWebView, didFail n: WKNavigation!, withError error: Error) {
-            parent.isLoading = false
-        }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError error: Error) {
-            parent.isLoading = false
+struct TabSelector: View {
+    @Binding var tabs: [BrowserTab]
+    @Binding var activeIndex: Int
+    @Environment(\.dismiss) var dismiss
+    var body: some View {
+        NavigationView {
+            List {
+                ForEach(tabs.indices, id: \.self) { i in
+                    Button(action: { activeIndex = i; dismiss() }) {
+                        HStack { Text(tabs[i].title); Spacer(); if i == activeIndex { Image(systemName: "checkmark") } }
+                    }
+                }.onDelete { idx in tabs.remove(atOffsets: idx); if tabs.isEmpty { tabs = [BrowserTab()]; activeIndex = 0 } }
+            }
+            .navigationTitle("Tabs")
+            .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button(action: { tabs.append(BrowserTab()); activeIndex = tabs.count - 1; dismiss() }) { Image(systemName: "plus") } } }
         }
     }
 }
