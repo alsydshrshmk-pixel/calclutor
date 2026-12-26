@@ -37,7 +37,13 @@ struct SecretBrowserView: View {
                 Spacer()
                 Button(action: { webView.goForward() }) { Image(systemName: "chevron.forward") }.disabled(!canGoForward)
                 Spacer()
-                Button(action: { isLoading ? webView.stopLoading() : webView.reload() }) { Image(systemName: isLoading ? "xmark" : "arrow.clockwise") }
+                Button(action: { 
+                    if isLoading { 
+                        webView.stopLoading() 
+                    } else { 
+                        webView.reload() 
+                    } 
+                }) { Image(systemName: isLoading ? "xmark" : "arrow.clockwise") }
                 Spacer()
                 Button(action: { urlString = "https://www.google.com"; loadURL() }) { Image(systemName: "house") }
             }.padding().foregroundColor(.orange)

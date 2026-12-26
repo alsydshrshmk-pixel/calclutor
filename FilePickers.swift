@@ -49,7 +49,7 @@ struct PhotoPicker: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    class Coordinator: NSObject, PHPickerDelegate {
+    class Coordinator: NSObject, PHPickerViewControllerDelegate {
         var parent: PhotoPicker
         init(_ parent: PhotoPicker) { self.parent = parent }
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
@@ -57,7 +57,7 @@ struct PhotoPicker: UIViewControllerRepresentable {
             for result in results {
                 result.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.item.identifier) { url, error in
                     if let url = url {
-                        let dest = parent.vaultURL.appendingPathComponent(url.lastPathComponent)
+                        let dest = self.parent.vaultURL.appendingPathComponent(url.lastPathComponent)
                         try? FileManager.default.removeItem(at: dest)
                         try? FileManager.default.copyItem(at: url, to: dest)
                         DispatchQueue.main.async { self.parent.onComplete() }
