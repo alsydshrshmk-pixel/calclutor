@@ -1,0 +1,55 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Apple-style Calculator Icon
+        run: |
+          if [ ! -f "Assets.xcassets/AppIcon.appiconset/AppIcon.png" ]; then
+            swift generate_icon.swift
+          fi
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build .app
+        run: |
+          xcodebuild -project CalculatorApp.xcodeproj \
+            -scheme CalculatorApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Calculator.app Payload/
+          zip -r CalculatorApp.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CalculatorApp-IPA
+          path: CalculatorApp.ipa
+
+      - name: Create GitHub Release with IPA
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CalculatorApp.ipa
