@@ -16,12 +16,13 @@ targets:
     platform: iOS
     deploymentTarget: "15.0"
     sources:
-      - path: .
-        excludes:
-          - "*.md"
-          - "*.yml"
-          - ".github/**"
-          - "generate_icon.*"
+      - CalculatorApp.swift
+      - ContentView.swift
+      - VaultView.swift
+      - SecretBrowserView.swift
+      - SecretFileManagerView.swift
+      - FilePickers.swift
+      - Assets.xcassets
     info:
       path: Info.plist
     settings:
