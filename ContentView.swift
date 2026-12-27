@@ -47,9 +47,9 @@ struct ContentView: View {
     private let haptic = UIImpactFeedbackGenerator(style: .light)
 
     let buttons: [[CalculatorButton]] = [
-        [.action("delete.left"), .action("AC"), .action("%"), .operation("Ã·")],
-        [.digit("7"), .digit("8"), .digit("9"), .operation("Ã—")],
-        [.digit("4"), .digit("5"), .digit("6"), .operation("âˆ’")],
+        [.action("delete.left"), .action("AC"), .action("%"), .operation("÷")],
+        [.digit("7"), .digit("8"), .digit("9"), .operation("×")],
+        [.digit("4"), .digit("5"), .digit("6"), .operation("-")],
         [.digit("1"), .digit("2"), .digit("3"), .operation("+")],
         [.action("+/-"), .digit("0"), .digit("."), .action("=")]
     ]
@@ -57,7 +57,7 @@ struct ContentView: View {
     var body: some View {
         Group {
             if isVaultUnlocked {
-                VaultView(isUnlocked: $isVaultUnlocked)
+                VaultView(isUnlocked: )
             } else {
                 calculatorBody
             }
@@ -125,6 +125,8 @@ struct ContentView: View {
                 .padding(.bottom, 30)
             }
         }
+    }
+
     private func topButton(icon: String) -> some View {
         Button(action: { haptic.impactOccurred() }) {
             ZStack {
@@ -189,9 +191,9 @@ struct ContentView: View {
             var res = cur
             if let op = currentOperation {
                 if op == "+" { res = runningNumber + cur }
-                else if op == "âˆ’" { res = runningNumber - cur }
-                else if op == "Ã—" { res = runningNumber * cur }
-                else if op == "Ã·" { res = cur == 0 ? 0 : runningNumber / cur }
+                else if op == "-" { res = runningNumber - cur }
+                else if op == "×" { res = runningNumber * cur }
+                else if op == "÷" { res = cur == 0 ? 0 : runningNumber / cur }
                 secondaryExpression = "\(formatNumber(runningNumber)) \(op) \(formatNumber(cur)) ="
                 value = formatNumber(res)
                 currentOperation = nil
@@ -215,5 +217,3 @@ struct ContentView: View {
         return String(format: "%.g", n)
     }
 }
-
-    }
