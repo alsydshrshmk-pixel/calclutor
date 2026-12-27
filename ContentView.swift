@@ -33,6 +33,7 @@ struct CirclePressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
     }
 }
+
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var value = "0"
@@ -216,4 +217,3 @@ struct ContentView: View {
 }
 
     }
-
